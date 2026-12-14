@@ -34,6 +34,12 @@ module "gpu_worker_project" {
   # false: no NAT, and the VM must be given an external IP.
   enable_nat = true
   region     = "us-west1"
+
+  # Required. The worker's runtime account and network tag. A new project takes
+  # gpu-worker. A project first applied with v0.x must keep musubi-gpu-worker,
+  # see Upgrading from v0.x. Keep both fixed once applied.
+  service_account_id = "gpu-worker"
+  network_tag        = "gpu-worker"
 }
 
 # Export the module whole, so its outputs reach `terraform output`.
@@ -66,14 +72,14 @@ like a fault rather than "NAT is disabled".
 | `operator_members` | yes | | Who gets access. `user:`, `group:` or `serviceAccount:`. A group is preferred so staffing changes need no further Terraform run here |
 | `network` | yes | | VPC the worker attaches to. `null` only with `create_network = true`. See the ingress section below before naming `default` |
 | `enable_nat` | yes | | `true` creates Cloud Router and NAT, for a VM with no external IP. `false` creates none, and the VM needs an external IP |
+| `service_account_id` | yes | | Account ID for the VM's runtime identity, 6 to 30 characters. `gpu-worker` on a new project, `musubi-gpu-worker` on one first applied with v0.x, see Upgrading |
+| `network_tag` | yes | | Tag the worker VM must carry for the SSH rule to match. Also prefixes every resource name. `gpu-worker` on a new project, `musubi-gpu-worker` on one first applied with v0.x |
 | `region` | when `enable_nat` | `null` | Region for Cloud NAT, and for the subnet `create_network` makes |
 | `nat_subnets` | no | `[]` | Subnets in `region` that NAT covers. Empty covers every subnet in the region |
 | `additional_nat_regions` | no | `{}` | More regions to give NAT, each mapped to its subnets. See NAT in more than one region |
 | `nat_static_ip_count` | no | `0` | Static NAT addresses to reserve in each NAT region. Set at least 1 if we need to allowlist your egress |
 | `enable_ssh_firewall` | no | `true` | Create the IAP SSH ingress rule |
 | `grant_firewall_management` | no | `true` | Grant `securityAdmin`. Setting false will break provisioning, see the access table |
-| `service_account_id` | no | `gpu-worker` | Account ID for the VM's runtime identity, 6 to 30 characters. A v0.x project keeps `musubi-gpu-worker`, see Upgrading |
-| `network_tag` | no | `gpu-worker` | Tag the worker VM must carry for the SSH rule to match. Also prefixes every resource name. A v0.x project keeps `musubi-gpu-worker` |
 | `enabled_apis` | no | 4 APIs | Override only if your project restricts API enablement |
 | `subnet` | no | `null` | Subnet the VM attaches to. Required on a custom mode VPC |
 | `create_network` | no | `false` | Create a dedicated VPC and subnet, with Private Google Access on |
@@ -148,7 +154,7 @@ v1.0.0 has breaking changes. It also needs google provider 7.33 or later, so run
 |---|---|
 | `network` has no default | Name the worker's VPC. The old default was `default`, whose `default-allow-ssh` lets the whole internet reach tcp:22. If you relied on the default, set `network = "default"` knowingly and read "Check existing ingress" below |
 | `enable_nat` has no default | Choose. `true` with `region` (and `additional_nat_regions` for more regions), or `false`, and the VM gets an external IP. The old default was `false` |
-| `service_account_id` and `network_tag` default to `gpu-worker` (were `musubi-gpu-worker`) | Set both to `musubi-gpu-worker` to keep your existing runtime account, tag, firewall rules, routers and NATs, and the grants Magnopus made against the account. See below for what happens otherwise |
+| `service_account_id` and `network_tag` have no default (were `musubi-gpu-worker`) | Set both to `musubi-gpu-worker` to keep your existing runtime account, tag, firewall rules, routers and NATs, and the grants Magnopus made against the account. Do not copy `gpu-worker` from the Usage example. See below for what happens otherwise |
 | The runtime service account survives destroy and re-apply | Nothing. The plan shows an in-place update to the account, not a replacement |
 | The README and `examples/basic` export the module whole | Nothing, if your configuration already has `output "gpu_worker" { value = module.<name> }` |
 
@@ -167,7 +173,11 @@ module "gpu_worker_project" {
 }
 ```
 
-**If you take the new names on a project applied with v0.x**, the plan replaces the
+Neither has a default so that bumping the ref can never rename them silently. A new
+default would have been the first thing a v0.x project picked up once it had fixed
+the two other required inputs.
+
+**If you set the new names on a project applied with v0.x**, the plan replaces the
 runtime account and renames every tag-derived resource. The old account is
 **deleted**, not left behind: v0.x recorded it with the provider's default
 `deletion_policy` of `DELETE`, and the destroy half of a replacement follows the
@@ -257,8 +267,9 @@ changes at the same time. Sequence these deliberately.
 
 | Change | Why it breaks | Land with |
 |---|---|---|
-| `service_account_id` default | Tooling that reconstructs the account email rather than reading `service_account_email` will point at an account that no longer exists, and every VM create fails | Tooling switching to the output, or both together |
-| `network_tag` default | The tag on created VMs stops matching this module's firewall rule, quietly leaving the rule dead | Tooling switching to the output, or both together |
+| A new required input | The onboarding snippet the tooling shows customers stops planning, with a missing variable error, the moment the tooling's module version reaches the release that added it | The snippet setting the input first. It must work on the old version and the new one |
+| `service_account_id` value | Tooling that reconstructs the account email rather than reading `service_account_email` will point at an account that no longer exists, and every VM create fails | Tooling switching to the output, or both together |
+| `network_tag` value | The tag on created VMs stops matching this module's firewall rule, quietly leaving the rule dead | Tooling switching to the output, or both together |
 | Enabling OS Login | SSH currently works through instance metadata keys. Turning OS Login on disables that path | The tooling adopting OS Login at the same time |
 
 Changing `service_account_id` on an **existing** project is a breaking change rather

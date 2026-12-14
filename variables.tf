@@ -15,8 +15,8 @@ variable "operator_members" {
 
 variable "service_account_id" {
   type        = string
-  description = "Account ID of the service account the GPU worker VM runs as. The resulting email is <id>@<project_id>.iam.gserviceaccount.com. The account survives terraform destroy, and an existing account with this ID is adopted rather than recreated, so pick an ID nothing else in the project uses. A project first applied with v0.x should set musubi-gpu-worker to keep its existing account."
-  default     = "gpu-worker"
+  description = "Account ID of the service account the GPU worker VM runs as. The resulting email is <id>@<project_id>.iam.gserviceaccount.com. Required, with no default: v0.x defaulted to musubi-gpu-worker, so a default of anything else would make a v0.x project that bumps the ref replace its account, deleting it and every grant made against it. A new project should set gpu-worker. A project first applied with v0.x must set musubi-gpu-worker. The account survives terraform destroy, and an existing account with this ID is adopted rather than recreated, so pick an ID nothing else in the project uses."
+  nullable    = false
 
   validation {
     condition     = can(regex("^[a-z][-a-z0-9]{4,28}[a-z0-9]$", var.service_account_id))
@@ -26,8 +26,8 @@ variable "service_account_id" {
 
 variable "network_tag" {
   type        = string
-  description = "Network tag applied to GPU worker VMs. The SSH firewall rule is scoped to this tag so it never applies to other machines in the project. Also prefixes the names of the firewall rules, routers, NATs, addresses and DNS zones this module creates. A project first applied with v0.x should set musubi-gpu-worker to keep its existing tag and resources."
-  default     = "gpu-worker"
+  description = "Network tag applied to GPU worker VMs. The SSH firewall rule is scoped to this tag so it never applies to other machines in the project. Also prefixes the names of the firewall rules, routers, NATs, addresses and DNS zones this module creates. Required, with no default, for the same reason as service_account_id: a changed tag recreates all of those, dropping NAT egress for running workers. A new project should set gpu-worker. A project first applied with v0.x must set musubi-gpu-worker."
+  nullable    = false
 }
 
 variable "grant_firewall_management" {

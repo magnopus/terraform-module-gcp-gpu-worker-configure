@@ -61,10 +61,11 @@ module "gpu_worker_project" {
   region     = var.region
   enable_nat = var.enable_nat
 
-  # Upgrading a project first applied with v0.x? Uncomment both to keep its runtime
-  # account, network tag and the grants made against them. See the README.
-  # service_account_id = "musubi-gpu-worker"
-  # network_tag        = "musubi-gpu-worker"
+  # Required. Upgrading a project first applied with v0.x? Set both to
+  # musubi-gpu-worker instead, or the apply deletes its runtime account and the
+  # grants made against it. See the README.
+  service_account_id = "gpu-worker"
+  network_tag        = "gpu-worker"
 }
 
 # The whole module, not a selection of its outputs: the provisioning side reads all

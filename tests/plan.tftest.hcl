@@ -20,13 +20,18 @@ variables {
   # Required from v1. Every run below names them, as a customer now has to.
   network    = "worker-vpc"
   enable_nat = false
+
+  # Required from v1, with no default, so bumping the ref cannot rename a v0.x
+  # project's account (deleting it) or its tag. gpu-worker is what a new project sets.
+  service_account_id = "gpu-worker"
+  network_tag        = "gpu-worker"
 }
 
 run "single_operator" {
   command = plan
 }
 
-run "default_names_carry_no_codename" {
+run "new_project_names_carry_no_codename" {
   command = plan
 
   variables {
@@ -35,13 +40,8 @@ run "default_names_carry_no_codename" {
     magnopus_queue_ips = ["192.0.2.20/32"]
   }
 
-  assert {
-    condition     = google_service_account.gpu_worker.account_id == "gpu-worker" && output.network_tag == "gpu-worker"
-    error_message = "service_account_id and network_tag should both default to gpu-worker."
-  }
-
-  # Every name derived from the tag must stay a valid GCP name: lowercase, a letter
-  # first, no trailing hyphen, at most 63 characters.
+  # Every name derived from the tag a new project sets must stay a valid GCP name:
+  # lowercase, a letter first, no trailing hyphen, at most 63 characters.
   assert {
     condition = alltrue([
       for n in [
